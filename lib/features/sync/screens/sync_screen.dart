@@ -459,6 +459,7 @@ class _SyncScreenState extends State<SyncScreen> {
         }
       }
       
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('${l10n?.pulled ?? 'Pulled'} ${notes.length} ${l10n?.notes ?? 'notes'}'),
