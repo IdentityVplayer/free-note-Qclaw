@@ -72,13 +72,13 @@ jobs:
         run: flutter build appbundle --release
 
       - name: Upload APK artifact
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v4
         with:
           name: android-apk
           path: build/app/outputs/flutter-apk/app-release.apk
 
       - name: Upload App Bundle artifact
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v4
         with:
           name: android-aab
           path: build/app/outputs/bundle/release/app-release.aab
@@ -111,7 +111,7 @@ jobs:
           Compress-Archive -Path * -DestinationPath ../../../../free-note-windows.zip
 
       - name: Upload Windows artifact
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v4
         with:
           name: windows-build
           path: free-note-windows.zip
@@ -133,13 +133,13 @@ jobs:
           echo "version=$VERSION" >> $GITHUB_OUTPUT
 
       - name: Download Android APK
-        uses: actions/download-artifact@v3
+        uses: actions/download-artifact@v4
         with:
           name: android-apk
           path: artifacts/
 
       - name: Download Windows build
-        uses: actions/download-artifact@v3
+        uses: actions/download-artifact@v4
         with:
           name: windows-build
           path: artifacts/
@@ -165,8 +165,8 @@ jobs:
             - **Windows**: Extract and run
             
           files: |
-            artifacts/app-release.apk
-            artifacts/free-note-windows.zip
+            artifacts/android-apk/app-release.apk
+            artifacts/windows-build/free-note-windows.zip
           draft: false
           prerelease: false
         env:
