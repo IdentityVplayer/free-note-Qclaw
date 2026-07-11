@@ -255,7 +255,7 @@ class _NoteEditScreenState extends State<NoteEditScreen> {
     String newText;
     if (start == end) {
       // No selection, insert at cursor
-      newText = text.substring(0, start) + prefix + 'text' + suffix + text.substring(start);
+      newText = '${text.substring(0, start)}$prefix${'text'}$suffix${text.substring(start)}';
     } else {
       // Has selection, wrap selected text
       final selectedText = text.substring(start, end);
