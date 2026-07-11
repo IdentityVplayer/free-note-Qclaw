@@ -50,3 +50,7 @@ coverage/
 # Generated files
 *.g.dart
 *.freezed.dart
+
+# But keep manually-maintained Hive adapters
+!lib/models/note_model.g.dart
+!lib/models/plugin_model.g.dart

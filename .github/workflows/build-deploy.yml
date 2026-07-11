@@ -29,9 +29,6 @@ jobs:
       - name: Get dependencies
         run: flutter pub get
 
-      - name: Generate code
-        run: flutter pub run build_runner build --delete-conflicting-outputs
-
       - name: Analyze code
         run: flutter analyze
 
@@ -67,9 +64,6 @@ jobs:
 
       - name: Get dependencies
         run: flutter pub get
-
-      - name: Generate Hive adapters
-        run: flutter pub run build_runner build --delete-conflicting-outputs
 
       - name: Build APK
         run: flutter build apk --release
@@ -107,9 +101,6 @@ jobs:
 
       - name: Get dependencies
         run: flutter pub get
-
-      - name: Generate Hive adapters
-        run: flutter pub run build_runner build --delete-conflicting-outputs
 
       - name: Build Windows
         run: flutter build windows --release
@@ -200,9 +191,6 @@ jobs:
 
       - name: Get dependencies
         run: flutter pub get
-
-      - name: Generate Hive adapters
-        run: flutter pub run build_runner build --delete-conflicting-outputs
 
       - name: Build Web
         run: flutter build web --release
