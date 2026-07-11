@@ -1,8 +1,5 @@
 import 'package:flutter/material.dart';
-
-void main() {
-  runApp(const TestApp());
-}
+import 'package:flutter_test/flutter_test.dart';
 
 class TestApp extends StatelessWidget {
   const TestApp({super.key});
@@ -61,4 +58,13 @@ class TestScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+void main() {
+  testWidgets('Free Note test screen renders core UI',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(const TestApp());
+    expect(find.text('Free Note'), findsWidgets);
+    expect(find.byIcon(Icons.note), findsOneWidget);
+  });
 }
