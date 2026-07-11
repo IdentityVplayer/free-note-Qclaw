@@ -35,7 +35,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           // Editor
           _buildSectionHeader(context, l10n?.editor ?? 'Editor'),
           SwitchListTile(
-            secondary: const Icon(Icons.auto_save),
+            secondary: const Icon(Icons.save),
             title: Text(l10n?.autoSave ?? 'Auto Save'),
             subtitle: Text(l10n?.autoSaveDesc ?? 'Save notes automatically'),
             value: settings.autoSave,

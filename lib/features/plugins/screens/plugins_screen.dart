@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import '../../../models/plugin_model.dart';
-import '../../../providers/settings_provider.dart';
 import '../../../l10n/app_localizations.dart';
 
 class PluginsScreen extends StatefulWidget {

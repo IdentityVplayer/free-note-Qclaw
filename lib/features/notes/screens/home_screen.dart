@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
-import 'package:flutter_markdown_selection_area/flutter_markdown_selection_area.dart';
-import '../../models/note_model.dart';
-import '../../providers/notes_provider.dart';
-import '../../providers/settings_provider.dart';
-import '../../l10n/app_localizations.dart';
-import '../../services/ai_service.dart';
+import '../../../models/note_model.dart';
+import '../../../providers/notes_provider.dart';
+import '../../../providers/settings_provider.dart';
+import '../../../l10n/app_localizations.dart';
+import '../../../services/ai_service.dart';
 import 'note_edit_screen.dart';
 
 class HomeScreen extends StatefulWidget {

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:github/github.dart';
 import 'package:dio/dio.dart';
 import '../models/note_model.dart';
-import '../providers/settings_provider.dart';
 
 class SyncProvider extends ChangeNotifier {
   bool _isSyncing = false;
@@ -45,11 +44,12 @@ class SyncProvider extends ChangeNotifier {
       _syncStatus = 'Preparing sync...';
       notifyListeners();
       
+      final slug = RepositorySlug(username, repo);
       final repository = _github!.repositories;
       
       // Check if repo exists
       try {
-        await repository.getRepository(username, repo);
+        await repository.getRepository(slug);
       } catch (e) {
         // Create repo if doesn't exist
         _syncStatus = 'Creating repository...';
@@ -80,30 +80,33 @@ ${note.content}''';
         try {
           // Check if file exists
           final file = await _github!.repositories.getContents(
-            RepositorySlug(username, repo),
+            slug,
             filePath,
             ref: branch,
           );
           
-          // Update existing file
-          await _github!.repositories.updateFile(
-            RepositorySlug(username, repo),
-            filePath,
-            UpdateFile(
-              content,
-              'Update: ${note.title}',
-              file.file.sha,
-              branch: branch,
-            ),
-          );
+          final sha = file.file.sha;
+          if (sha != null) {
+            // Update existing file
+            await _github!.repositories.updateFile(
+              slug,
+              UpdateFile(
+                filePath,
+                'Update: ${note.title}',
+                content,
+                sha,
+                branch: branch,
+              ),
+            );
+          }
         } catch (e) {
           // Create new file
           await _github!.repositories.createFile(
-            RepositorySlug(username, repo),
-            filePath,
+            slug,
             CreateFile(
-              content,
+              filePath,
               'Create: ${note.title}',
+              content,
               branch: branch,
             ),
           );
@@ -121,7 +124,7 @@ ${note.content}''';
       return true;
     } catch (e) {
       _error = e.toString();
-      _syncStatus = 'Sync failed: $_error';
+      _syncStatus = 'Sync failed: $e';
       notifyListeners();
       return false;
     } finally {
@@ -130,66 +133,67 @@ ${note.content}''';
     }
   }
   
-  // Pull Notes from GitHub
-  Future<List<Note>> pullFromGitHub({
+  // Sync Notes from GitHub
+  Future<List<Note>> syncFromGitHub({
     required String token,
     required String username,
     required String repo,
     required String branch,
   }) async {
+    if (_isSyncing) return [];
+    
     _isSyncing = true;
     _error = null;
     _syncProgress = 0;
-    _syncStatus = 'Fetching notes from GitHub...';
     notifyListeners();
     
     try {
       initGitHub(token);
       
+      final slug = RepositorySlug(username, repo);
+      _syncStatus = 'Fetching notes...';
+      notifyListeners();
+      
+      // Get all files in notes directory
       final contents = await _github!.repositories.getContents(
-        RepositorySlug(username, repo),
+        slug,
         'notes',
         ref: branch,
       );
       
       final notes = <Note>[];
+      final files = contents.tree;
       
-      if (contents.isDirectory) {
-        for (var i = 0; i < contents.tree.length; i++) {
-          final item = contents.tree[i];
-          if (item.name.endsWith('.md')) {
-            _syncStatus = 'Downloading: ${item.name}';
-            _syncProgress = (i + 1) / contents.tree.length;
-            notifyListeners();
-            
-            final file = await _github!.repositories.getContents(
-              RepositorySlug(username, repo),
-              item.path,
-              ref: branch,
-            );
-            
-            if (!file.isDirectory) {
-              final content = file.file.decodedContent;
-              final note = _parseNoteFromMarkdown(content);
-              if (note != null) {
-                note.remotePath = item.path;
-                note.isSynced = true;
-                notes.add(note);
-              }
-            }
-          }
+      for (var i = 0; i < files.length; i++) {
+        final file = files[i];
+        if (file.type != 'file' || !file.name.endsWith('.md')) continue;
+        
+        _syncStatus = 'Downloading: ${file.name}';
+        _syncProgress = (i + 1) / files.length;
+        notifyListeners();
+        
+        final content = await _github!.repositories.getContents(
+          slug,
+          file.path,
+          ref: branch,
+        );
+        
+        final text = content.file.decodedContent ?? '';
+        final note = _parseNoteFromMarkdown(text);
+        if (note != null) {
+          notes.add(note);
         }
       }
       
       _lastSyncTime = DateTime.now().toString();
-      _syncStatus = 'Pull completed!';
+      _syncStatus = 'Download completed!';
       _syncProgress = 1.0;
       notifyListeners();
       
       return notes;
     } catch (e) {
       _error = e.toString();
-      _syncStatus = 'Pull failed: $_error';
+      _syncStatus = 'Download failed: $e';
       notifyListeners();
       return [];
     } finally {
@@ -198,76 +202,70 @@ ${note.content}''';
     }
   }
   
-  // Parse Note from Markdown
-  Note? _parseNoteFromMarkdown(String content) {
+  Note? _parseNoteFromMarkdown(String markdown) {
     try {
-      // Simple front matter parsing
-      final parts = content.split('---');
-      if (parts.length < 3) return null;
+      final frontMatterStart = markdown.indexOf('---');
+      if (frontMatterStart == -1) return null;
       
-      final frontMatter = parts[1].trim();
-      final body = parts.sublist(2).join('---').trim();
+      final frontMatterEnd = markdown.indexOf('---', frontMatterStart + 3);
+      if (frontMatterEnd == -1) return null;
       
-      final metadata = <String, String>{};
-      for (final line in frontMatter.split('\n')) {
+      final frontMatter = markdown.substring(frontMatterStart + 3, frontMatterEnd).trim();
+      final content = markdown.substring(frontMatterEnd + 3).trim();
+      
+      String? id, title, createdAt, updatedAt, folder;
+      List<String> tags = [];
+      bool isFavorite = false;
+      
+      for (var line in frontMatter.split('\n')) {
         final colonIndex = line.indexOf(':');
-        if (colonIndex > 0) {
-          final key = line.substring(0, colonIndex).trim();
-          final value = line.substring(colonIndex + 1).trim();
-          metadata[key] = value;
+        if (colonIndex == -1) continue;
+        
+        final key = line.substring(0, colonIndex).trim();
+        var value = line.substring(colonIndex + 1).trim();
+        
+        switch (key) {
+          case 'id':
+            id = value;
+          case 'title':
+            title = value;
+          case 'createdAt':
+            createdAt = value;
+          case 'updatedAt':
+            updatedAt = value;
+          case 'tags':
+            tags = value.split(',').map((t) => t.trim()).where((t) => t.isNotEmpty).toList();
+          case 'folder':
+            folder = value;
+          case 'favorite':
+            isFavorite = value.toLowerCase() == 'true';
         }
       }
       
+      if (id == null || title == null) return null;
+      
       return Note(
-        id: metadata['id'] ?? DateTime.now().millisecondsSinceEpoch.toString(),
-        title: metadata['title'] ?? 'Untitled',
-        content: body,
-        createdAt: DateTime.parse(metadata['createdAt']!),
-        updatedAt: DateTime.parse(metadata['updatedAt']!),
-        tags: metadata['tags']?.split(',').map((t) => t.trim()).toList() ?? [],
-        folder: metadata['folder'] ?? 'default',
-        isFavorite: metadata['favorite'] == 'true',
+        id: id,
+        title: title,
+        content: content,
+        createdAt: createdAt != null ? DateTime.parse(createdAt) : DateTime.now(),
+        updatedAt: updatedAt != null ? DateTime.parse(updatedAt) : DateTime.now(),
+        tags: tags,
+        folder: folder ?? 'default',
+        isFavorite: isFavorite,
+        isSynced: true,
       );
     } catch (e) {
       return null;
     }
   }
   
-  // Create Repository
-  Future<bool> createRepository({
-    required String token,
-    required String repoName,
-  }) async {
-    try {
-      initGitHub(token);
-      await _github!.repositories.createRepository(CreateRepository(repoName));
-      return true;
-    } catch (e) {
-      _error = e.toString();
-      notifyListeners();
-      return false;
-    }
-  }
-  
-  // Get Repository Info
-  Future<Map<String, dynamic>?> getRepositoryInfo({
-    required String token,
-    required String username,
-    required String repo,
-  }) async {
-    try {
-      initGitHub(token);
-      final repository = await _github!.repositories.getRepository(username, repo);
-      return {
-        'name': repository.name,
-        'description': repository.description,
-        'stars': repository.stargazersCount,
-        'forks': repository.forksCount,
-        'updatedAt': repository.updatedAt,
-        'url': repository.htmlUrl,
-      };
-    } catch (e) {
-      return null;
-    }
+  // Reset sync status
+  void reset() {
+    _isSyncing = false;
+    _syncProgress = 0;
+    _syncStatus = '';
+    _error = null;
+    notifyListeners();
   }
 }

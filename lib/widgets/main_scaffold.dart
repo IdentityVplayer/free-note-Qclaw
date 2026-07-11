@@ -1,14 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import '../../providers/notes_provider.dart';
-import '../../providers/settings_provider.dart';
-import '../../models/note_model.dart';
-import '../../l10n/app_localizations.dart';
-import '../notes/screens/home_screen.dart';
-import '../ai/screens/ai_assistant_screen.dart';
-import '../settings/screens/settings_screen.dart';
-import '../sync/screens/sync_screen.dart';
-import '../plugins/screens/plugins_screen.dart';
+import '../l10n/app_localizations.dart';
+import '../features/notes/screens/home_screen.dart';
+import '../features/ai/screens/ai_assistant_screen.dart';
+import '../features/settings/screens/settings_screen.dart';
+import '../features/sync/screens/sync_screen.dart';
+import '../features/plugins/screens/plugins_screen.dart';
 
 class MainScaffold extends StatefulWidget {
   const MainScaffold({super.key});

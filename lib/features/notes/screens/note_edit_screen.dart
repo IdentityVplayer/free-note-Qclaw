@@ -6,7 +6,6 @@ import '../../../providers/notes_provider.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../services/ai_service.dart';
-import '../../../core/theme/app_theme.dart';
 
 class NoteEditScreen extends StatefulWidget {
   final Note note;
