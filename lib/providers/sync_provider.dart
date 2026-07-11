@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:github/github.dart';
-import 'package:dio/dio.dart';
 import '../models/note_model.dart';
 
 class SyncProvider extends ChangeNotifier {
@@ -86,7 +85,7 @@ ${note.content}''';
           );
           
           final sha = file.file.sha;
-          if (sha != null) {
+          if (sha != null && sha.isNotEmpty) {
             // Update existing file
             await _github!.repositories.updateFile(
               slug,
@@ -162,23 +161,38 @@ ${note.content}''';
       );
       
       final notes = <Note>[];
-      final files = contents.tree;
+      final tree = contents.tree;
       
-      for (var i = 0; i < files.length; i++) {
-        final file = files[i];
-        if (file.type != 'file' || !file.name.endsWith('.md')) continue;
-        
-        _syncStatus = 'Downloading: ${file.name}';
-        _syncProgress = (i + 1) / files.length;
+      if (tree == null || tree.isEmpty) {
+        _lastSyncTime = DateTime.now().toString();
+        _syncStatus = 'No notes found';
+        _syncProgress = 1.0;
         notifyListeners();
+        return notes;
+      }
+      
+      for (var i = 0; i < tree.length; i++) {
+        final file = tree[i];
+        if (file.type != 'file') continue;
+        final fileName = file.name ?? '';
+        if (!fileName.endsWith('.md')) continue;
+        
+        _syncStatus = 'Downloading: $fileName';
+        _syncProgress = (i + 1) / tree.length;
+        notifyListeners();
+        
+        final filePath = file.path ?? '';
+        if (filePath.isEmpty) continue;
         
         final content = await _github!.repositories.getContents(
           slug,
-          file.path,
+          filePath,
           ref: branch,
         );
         
         final text = content.file.decodedContent ?? '';
+        if (text.isEmpty) continue;
+        
         final note = _parseNoteFromMarkdown(text);
         if (note != null) {
           notes.add(note);
@@ -258,6 +272,21 @@ ${note.content}''';
     } catch (e) {
       return null;
     }
+  }
+  
+  // Pull notes from GitHub
+  Future<List<Note>> pullFromGitHub({
+    required String token,
+    required String username,
+    required String repo,
+    required String branch,
+  }) async {
+    return syncFromGitHub(
+      token: token,
+      username: username,
+      repo: repo,
+      branch: branch,
+    );
   }
   
   // Reset sync status
