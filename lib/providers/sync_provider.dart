@@ -84,18 +84,16 @@ ${note.content}''';
             ref: branch,
           );
           
-          final sha = file.file.sha;
+          final sha = file.file?.sha;
           if (sha != null && sha.isNotEmpty) {
             // Update existing file
             await _github!.repositories.updateFile(
               slug,
-              UpdateFile(
-                filePath,
-                'Update: ${note.title}',
-                content,
-                sha,
-                branch: branch,
-              ),
+              filePath,
+              'Update: ${note.title}',
+              content,
+              sha,
+              branch: branch,
             );
           }
         } catch (e) {
@@ -103,9 +101,9 @@ ${note.content}''';
           await _github!.repositories.createFile(
             slug,
             CreateFile(
-              filePath,
-              'Create: ${note.title}',
-              content,
+              path: filePath,
+              message: 'Create: ${note.title}',
+              content: content,
               branch: branch,
             ),
           );
@@ -190,7 +188,7 @@ ${note.content}''';
           ref: branch,
         );
         
-        final text = content.file.decodedContent ?? '';
+        final text = content.file?.text ?? '';
         if (text.isEmpty) continue;
         
         final note = _parseNoteFromMarkdown(text);
